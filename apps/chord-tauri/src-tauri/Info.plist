@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Launch without a Dock icon; AppSettings shows it if the user enabled it. -->
+	<key>LSUIElement</key>
+	<true/>
 	<key>NSAccessibilityUsageDescription</key>
 	<string>Chord uses Accessibility to run chords and control the user interface in other applications.</string>
 	<key>CFBundleURLTypes</key>

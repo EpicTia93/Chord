@@ -163,7 +163,7 @@ fn run_app_with_cli_command(startup_command: Option<tauri_app::scripting::CliApp
         None
     };
 
-    let app = tauri::Builder::default()
+    let mut app = tauri::Builder::default()
         .invoke_handler(taurpc::create_ipc_handler(api_handler))
         .menu(|handle| tauri_app::menu::build_app_menu(handle))
         .on_menu_event(|handle, event| {
@@ -240,6 +240,12 @@ fn run_app_with_cli_command(startup_command: Option<tauri_app::scripting::CliApp
         })
         .build(context)
         .expect("error while running tauri_app application");
+
+    // Tao applies its Regular default when launching finishes, which would put the app in
+    // the Dock until setup restores the saved preference. `AppSettings` shows the Dock icon
+    // again if the user enabled it.
+    #[cfg(target_os = "macos")]
+    app.set_activation_policy(tauri::ActivationPolicy::Accessory);
 
     #[cfg(target_os = "macos")]
     if let Some(guard) = dev_launch {

@@ -7,7 +7,7 @@ use arc_swap::ArcSwap;
 use nject::injectable;
 use objc2_app_kit::{
     NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial, NSVisualEffectState,
-    NSWindowAnimationBehavior, NSWindowOrderingMode, NSWindowStyleMask,
+    NSWindowAnimationBehavior, NSWindowCollectionBehavior, NSWindowOrderingMode, NSWindowStyleMask,
 };
 use objc2_foundation::{MainThreadMarker, NSInteger, NSPoint, NSRect, NSSize};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
@@ -48,6 +48,13 @@ pub struct ChordModePanel {
 impl ChordModePanel {
     fn nonactivating_style_mask() -> StyleMask {
         StyleMask::empty().borderless().nonactivating_panel()
+    }
+
+    fn active_space_collection_behavior() -> CollectionBehavior {
+        CollectionBehavior::new()
+            .move_to_active_space()
+            .full_screen_auxiliary()
+            .ignores_cycle()
     }
 
     fn ensure_nonactivating(panel: &PanelHandle<Wry>) -> Result<()> {
@@ -126,14 +133,7 @@ impl ChordModePanel {
         panel
             .as_panel()
             .setAnimationBehavior(NSWindowAnimationBehavior::None);
-        panel.set_collection_behavior(
-            CollectionBehavior::new()
-                .can_join_all_spaces()
-                .stationary()
-                .full_screen_auxiliary()
-                .ignores_cycle()
-                .into(),
-        );
+        panel.set_collection_behavior(Self::active_space_collection_behavior().into());
         Self::ensure_nonactivating(panel)?;
         Ok(())
     }
@@ -263,7 +263,6 @@ impl ChordModePanel {
                     .resizable(false)
                     .maximizable(false)
                     .minimizable(false)
-                    .visible_on_all_workspaces(true)
                     .shadow(false)
                     .accept_first_mouse(false)
             })
@@ -355,6 +354,10 @@ impl ChordModePanel {
                 .ok_or_else(|| anyhow::anyhow!("chord-mode panel was not initialized"))?;
             Self::position_panel(panel, layout);
             Self::ensure_nonactivating(panel)?;
+            // Re-assert MoveToActiveSpace before ordering front so a previously
+            // hidden panel moves to the user's current Space instead of reusing
+            // the Space where it was last shown.
+            panel.set_collection_behavior(Self::active_space_collection_behavior().into());
 
             panel.set_alpha_value(0.0);
             let _ = panel.make_first_responder(None);
@@ -460,5 +463,18 @@ mod tests {
             ChordModePanel::nonactivating_style_mask().value(),
             NSWindowStyleMask::Borderless | NSWindowStyleMask::NonactivatingPanel
         );
+    }
+
+    #[test]
+    fn chord_mode_collection_behavior_moves_to_active_space() {
+        let behavior = ChordModePanel::active_space_collection_behavior().value();
+        assert_eq!(
+            behavior,
+            NSWindowCollectionBehavior::MoveToActiveSpace
+                | NSWindowCollectionBehavior::FullScreenAuxiliary
+                | NSWindowCollectionBehavior::IgnoresCycle
+        );
+        assert!(!behavior.contains(NSWindowCollectionBehavior::CanJoinAllSpaces));
+        assert!(!behavior.contains(NSWindowCollectionBehavior::Stationary));
     }
 }

@@ -34,6 +34,9 @@ impl AppSettings {
     }
 
     pub fn apply_all(&self) -> anyhow::Result<()> {
+        if let Err(error) = self.restore_saved_state() {
+            log::error!("Failed to restore saved settings: {error:#}");
+        }
         let state = self.observable.get_state()?;
         self.apply_state(&state)
     }
@@ -92,35 +95,25 @@ impl AppSettings {
         Ok(())
     }
 
-    #[allow(dead_code)]
-    fn load_state(handle: &AppHandle) -> anyhow::Result<AppSettingsState> {
-        let defaults = AppSettingsState::default();
-
-        Ok(AppSettingsState {
-            cli_command: defaults.cli_command,
-            is_cli_installed: defaults.is_cli_installed,
-            bundle_ids_needing_relaunch: defaults.bundle_ids_needing_relaunch,
-            show_menu_bar_icon: Self::read_bool_setting(
-                handle,
-                SHOW_MENU_BAR_ICON_KEY,
-                defaults.show_menu_bar_icon,
-            )?,
-            show_dock_icon: Self::read_bool_setting(
-                handle,
-                SHOW_DOCK_ICON_KEY,
-                defaults.show_dock_icon,
-            )?,
-            is_chord_panel_hidden_by_default: Self::read_bool_setting(
-                handle,
+    /// Overlays the persisted preferences on the current state, keeping fields that are
+    /// computed at runtime (such as `is_cli_installed`).
+    fn restore_saved_state(&self) -> anyhow::Result<()> {
+        self.observable.try_set_state(|mut state| {
+            state.show_menu_bar_icon =
+                self.read_bool_setting(SHOW_MENU_BAR_ICON_KEY, state.show_menu_bar_icon)?;
+            state.show_dock_icon =
+                self.read_bool_setting(SHOW_DOCK_ICON_KEY, state.show_dock_icon)?;
+            state.is_chord_panel_hidden_by_default = self.read_bool_setting(
                 HIDE_GUIDE_BY_DEFAULT_KEY,
-                defaults.is_chord_panel_hidden_by_default,
-            )?,
+                state.is_chord_panel_hidden_by_default,
+            )?;
+            Ok(state)
         })
     }
 
-    #[allow(dead_code)]
-    fn read_bool_setting(handle: &AppHandle, key: &str, default: bool) -> anyhow::Result<bool> {
-        let store = handle
+    fn read_bool_setting(&self, key: &str, default: bool) -> anyhow::Result<bool> {
+        let store = self
+            .handle
             .store(APP_STATE_STORE_PATH)
             .context("failed to open app state store")?;
 
