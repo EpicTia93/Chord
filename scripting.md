@@ -609,3 +609,17 @@ The core `@keychord/chords-chord` package defines repeat-count help with
 `'?"1-9"' = { name = "Repeat count" }`. The panel extends this range to `0-9`
 after a numeric prefix. At the start of a sequence, `0` (Chord settings) and
 `1` (Loop chord) also keep their dedicated rows.
+
+## YouTube playback speed in Chrome on macOS
+
+With Google Chrome focused on `https://www.youtube.com/` or `https://youtube.com/`,
+enter Chord mode and type `sps` followed by `1`, `125`, `15`, `175`, or `2` for
+1×, 1.25×, 1.5×, 1.75×, or 2×. Press Return or Space to complete `sps1`
+because it is also the prefix of three longer chords.
+
+Allow Chord to automate Google Chrome when macOS asks. Speed changes also
+require Chrome’s **View → Developer → Allow JavaScript from Apple Events**.
+That switch applies to all sites and apps with permission to automate Chrome.
+Chord checks the active tab while the panel is open and rechecks the site before
+running the playback action. The panel receives only the matching scope, never
+the tab URL. Switching tabs can take a fraction of a second to update suggestions.

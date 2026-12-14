@@ -78,7 +78,39 @@ impl AppFrontmost {
         self.observable.set_state(|previous| FrontmostState {
             file_picker_active: previous.file_picker_active
                 && previous.frontmost_app_bundle_id == app_id,
+            website_scope: previous
+                .website_scope
+                .filter(|_| previous.frontmost_app_bundle_id == app_id),
             frontmost_app_bundle_id: app_id,
+        })
+    }
+
+    pub(crate) fn chord_scopes(&self, app: Option<&str>) -> (bool, Option<String>) {
+        let state = self.observable.get_state().unwrap_or_default();
+        let site = state.website_scope.filter(|_| {
+            !state.file_picker_active
+                && app == Some(super::youtube::CHROME)
+                && state.frontmost_app_bundle_id.as_deref() == app
+        });
+        (state.file_picker_active, site)
+    }
+
+    fn website_scope(&self) -> Option<String> {
+        self.observable.get_state().ok()?.website_scope
+    }
+
+    pub(super) fn set_youtube_active(&self, active: bool) -> Result<()> {
+        let scope = active.then_some(super::youtube::SCOPE);
+        if self.website_scope().as_deref() == scope {
+            return Ok(());
+        }
+        self.observable.set_state(|mut state| {
+            state.website_scope = scope
+                .filter(|_| {
+                    state.frontmost_app_bundle_id.as_deref() == Some(super::youtube::CHROME)
+                })
+                .map(str::to_owned);
+            state
         })
     }
 

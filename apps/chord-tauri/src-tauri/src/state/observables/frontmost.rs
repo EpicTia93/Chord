@@ -8,6 +8,7 @@ use typeshare::typeshare;
 pub struct FrontmostState {
     pub frontmost_app_bundle_id: Option<String>,
     pub file_picker_active: bool,
+    pub website_scope: Option<String>,
 }
 
 define_observable!(

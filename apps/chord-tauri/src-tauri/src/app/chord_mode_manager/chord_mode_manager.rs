@@ -23,6 +23,7 @@ impl ChordModeManager {
     pub(super) fn init(&self) -> Result<()> {
         self.input_manager.load_macros()?;
         self.panel.init()?;
+        crate::app::frontmost::youtube::init(self.handle.clone(), &self.observable)?;
 
         let surface_window = self.panel.get_or_create_window()?;
         let surface_handle = self.handle.clone();

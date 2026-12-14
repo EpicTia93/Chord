@@ -5,6 +5,8 @@
 	<!-- Launch without a Dock icon; AppSettings shows it if the user enabled it. -->
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Chord checks the active Chrome tab for YouTube and changes playback speed when you use a speed chord.</string>
 	<key>NSAccessibilityUsageDescription</key>
 	<string>Chord uses Accessibility to run chords and control the user interface in other applications.</string>
 	<key>CFBundleURLTypes</key>

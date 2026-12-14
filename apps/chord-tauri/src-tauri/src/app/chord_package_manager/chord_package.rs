@@ -76,11 +76,15 @@ impl ChordPackage {
     /// Whether a chord for this event's app or the global scope is typed with the event's
     /// input followed by more keys, so the input is only the start of that chord.
     pub fn has_longer_chord(&self, event: &ChordInputEvent) -> bool {
+        self.has_longer_chord_in_scope(event, None)
+    }
+
+    pub fn has_longer_chord_in_scope(&self, event: &ChordInputEvent, website: Option<&str>) -> bool {
         let extends = |chord: &Chord| {
             matches!(&chord.trigger, ChordTrigger::Keys(keys)
                 if keys.len() > event.input.len() && keys.starts_with(&event.input))
         };
-        let in_app = event.application_id.as_deref().is_some_and(|app_id| {
+        let in_app = event.application_id.as_deref().into_iter().chain(website).any(|app_id| {
             let pathslug =
                 PathBuf::from(format!("chords/{}/macos.toml", app_id.replace(".", "/")));
             self.compiled_chords_files

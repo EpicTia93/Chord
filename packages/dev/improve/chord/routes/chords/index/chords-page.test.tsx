@@ -91,6 +91,41 @@ for (const layout of [ChordLayout.SidebarLeft, ChordLayout.FloatingBottom]) {
     expect(executed).not.toContain("border-red-400/90");
   });
 
+  test(`${layout} scopes playback speed to the active Chrome YouTube tab`, () => {
+    const path = "chords/com/google/Chrome/youtube/macos.toml";
+    const websiteScope = "com.google.Chrome.youtube";
+    const keys: string[] = ["KeyS", "KeyP", "KeyS", "Digit2"];
+    for (const [app, site, picker, shown] of [
+      ["com.google.Chrome", websiteScope, false, true],
+      ["com.google.Chrome", undefined, false, false],
+      ["com.google.Chrome", websiteScope, true, false],
+      ["com.brave.Browser", websiteScope, false, false],
+    ] as const) {
+      const html = renderToString(<ChordsPageContent
+        chordInputData={{ input: keys, quotes: [], inserting: false }}
+        chordPanelData={{ isVisible: true, layout }}
+        keyboardData={{ isCapsPressed: false, isShiftPressed: false }}
+        frontmostData={{ frontmostAppBundleId: app, filePickerActive: picker, websiteScope: site }}
+        chordPackageManagerData={{ packages: [{
+          name: "@keychord/chords-chord", rawChordsFiles: {}, globalChords: [],
+          compiledChordsFiles: {
+            [path]: {
+              name: "YouTube", pathslug: path, meta: {}, handlers: [],
+              chords: [{ rawTrigger: "sps2", trigger: { keys }, name: "Speed 2×", index: 0, actions: [] }],
+              chordHints: [
+                { rawPattern: "sps", pattern: { keys: keys.slice(0, 3) }, description: "Set speed" },
+                { rawPattern: "sps2", pattern: { keys }, description: "Speed 2×" },
+              ],
+            },
+          },
+        }] }}
+        chordExecutionData={{ loops: [], metaCommands: [], haltLoopTemplate: "0h{id}" }}
+        chordMacrosData={{ entries: [] }}
+      />);
+      expect(html.includes("Speed 2×")).toBe(shown);
+    }
+  });
+
   for (const filePickerActive of [false, true]) {
     test(`${layout} follows native file-picker priority when active=${filePickerActive}`, () => {
       function packageFor(app: string, name: string): ChordPackage {

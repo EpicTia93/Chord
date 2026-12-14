@@ -256,7 +256,9 @@ export function ChordsPageContent({
 				finderHints.push(...file.chordHints);
 			}
 
-			if (bundleId === frontmostAppBundleId && !(filePickerActive && bundleId === 'com.apple.finder')) {
+			const websiteActive = !filePickerActive && frontmostAppBundleId === 'com.google.Chrome'
+				&& bundleId === frontmostData.websiteScope;
+			if ((websiteActive || bundleId === frontmostAppBundleId) && !(filePickerActive && bundleId === 'com.apple.finder')) {
 				for (const hint of file.chordHints) {
 					hintsByRawPattern[hint.rawPattern] = hint;
 				}

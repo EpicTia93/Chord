@@ -781,16 +781,15 @@ impl ChordPackageManager {
     /// can run it without waiting for more keys. Pattern chords always wait for Return or
     /// Space, since a pattern can keep matching as more keys arrive.
     pub fn is_unambiguous_match(&self, event: &ChordInputEvent) -> bool {
-        let contexts = self.matching_chord_contexts(event);
+        let (picker, website) = self.handle.app_state().frontmost().chord_scopes(event.application_id.as_deref());
+        let packages = self.packages.read();
+        let contexts = collect_matching_chord_contexts(packages.values(), event, picker, website.as_deref());
         !contexts.is_empty()
             && contexts
                 .iter()
                 .all(|(_, reference)| matches!(reference.chord.trigger, ChordTrigger::Keys(_)))
-            && !self
-                .packages
-                .read()
-                .values()
-                .any(|package| package.has_longer_chord(event))
+            && !packages.values()
+                .any(|package| package.has_longer_chord_in_scope(event, website.as_deref()))
     }
 
     /// Lifecycle events visit all matching chords, in app/global and package priority order.
@@ -798,12 +797,9 @@ impl ChordPackageManager {
         &self,
         event: &ChordInputEvent,
     ) -> Vec<(ChordPackage, ChordReference)> {
+        let (picker, website) = self.handle.app_state().frontmost().chord_scopes(event.application_id.as_deref());
         let packages = self.packages.read();
-        collect_matching_chord_contexts(
-            packages.values(),
-            event,
-            self.handle.app_state().frontmost().file_picker_active(),
-        )
+        collect_matching_chord_contexts(packages.values(), event, picker, website.as_deref())
     }
 }
 
@@ -811,11 +807,14 @@ fn collect_matching_chord_contexts<'a>(
     packages: impl IntoIterator<Item = &'a ChordPackage>,
     event: &ChordInputEvent,
     file_picker_active: bool,
+    website: Option<&str>,
 ) -> Vec<(ChordPackage, ChordReference)> {
     let packages: Vec<_> = packages.into_iter().collect();
     let mut scopes = Vec::new();
     if file_picker_active {
         scopes.push(Some("com.apple.finder"));
+    } else if let Some(site) = website {
+        scopes.push(Some(site));
     }
     if let Some(app_id) = event.application_id.as_deref() {
         scopes.push(Some(app_id));
@@ -881,6 +880,27 @@ mod file_picker_tests {
     }
 
     #[test]
+    fn youtube_speeds_require_an_active_site_and_preserve_longer_inputs() {
+        use crate::app::frontmost::youtube::{CHROME, SCOPE, bindings};
+        let source = bindings();
+        let site = package("youtube", SCOPE, source.split_once("[chords]").unwrap().1);
+        let file = site.compiled_chords_files.values().next().unwrap();
+        assert_eq!(file.chords.len(), 5);
+        assert!(file.chord_hints.iter().any(|hint| hint.raw_pattern == "sps"));
+        for (input, speed) in [("sps1", "1"), ("sps125", "1.25"), ("sps15", "1.5"),
+                               ("sps175", "1.75"), ("sps2", "2")] {
+            let input_event = event(input, CHROME);
+            let matches = collect_matching_chord_contexts([&site], &input_event, false, Some(SCOPE));
+            assert_eq!(matches.len(), 1);
+            let crate::models::ChordAction::Shell(shell) = &matches[0].1.chord.actions[0] else { panic!() };
+            assert!(shell.command.starts_with(&format!("/usr/bin/osascript - {speed} ")));
+            assert_eq!(site.has_longer_chord_in_scope(&input_event, Some(SCOPE)), input == "sps1");
+            assert!(collect_matching_chord_contexts([&site], &input_event, false, None).is_empty());
+            assert!(collect_matching_chord_contexts([&site], &input_event, true, Some(SCOPE)).is_empty());
+        }
+    }
+
+    #[test]
     fn picker_precedes_host_app_and_global_even_when_finder_package_is_last() {
         let mut host = package(
             "host",
@@ -899,7 +919,7 @@ mod file_picker_tests {
         global.chords_file_pathslug = PathBuf::from("chords/macos.toml");
         host.global_chords.push(global);
         let input = event("gh", "dev.fixture");
-        let matches = collect_matching_chord_contexts([&host, &finder], &input, true);
+        let matches = collect_matching_chord_contexts([&host, &finder], &input, true, None);
         let names: Vec<_> = matches
             .iter()
             .map(|(_, reference)| reference.chord.name.as_str())
@@ -932,6 +952,7 @@ mod file_picker_tests {
                 [&host, &finder],
                 &event(input, "dev.fixture"),
                 active,
+                None,
             );
             assert_eq!(matches.len(), 1);
             assert_eq!(matches[0].1.chord.name, expected);
@@ -946,7 +967,7 @@ mod file_picker_tests {
             "gh = { name = 'Home', shortcut = 'cmd+shift+h' }",
         );
         let matches =
-            collect_matching_chord_contexts([&finder], &event("gh", "com.apple.finder"), true);
+            collect_matching_chord_contexts([&finder], &event("gh", "com.apple.finder"), true, None);
         assert_eq!(matches.len(), 1);
     }
 
@@ -959,7 +980,7 @@ mod file_picker_tests {
             "gh = { name = 'Home', shortcut = 'cmd+shift+h' }",
         );
         let matches =
-            collect_matching_chord_contexts([&finder], &event("0gh", "dev.fixture"), true);
+            collect_matching_chord_contexts([&finder], &event("0gh", "dev.fixture"), true, None);
         assert!(matches.is_empty());
     }
 }

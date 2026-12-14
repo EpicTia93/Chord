@@ -281,6 +281,7 @@ export interface EmitChordAction {
 export interface FrontmostState {
 	frontmostAppBundleId?: string;
 	filePickerActive: boolean;
+	websiteScope?: string;
 }
 
 export interface GitRepo {

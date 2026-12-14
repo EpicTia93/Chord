@@ -86,6 +86,11 @@ fn protect_core_contents(packages: &mut HashMap<String, RawChordPackage>, conten
         });
     core.chords_files_contents
         .insert(CORE_CHORD_FILE.into(), contents);
+    use crate::app::frontmost::youtube;
+    core.chords_files_contents.insert(
+        format!("chords/{}/macos.toml", youtube::SCOPE.replace('.', "/")).into(),
+        youtube::bindings(),
+    );
 }
 
 pub(super) fn ensure_core_selected(

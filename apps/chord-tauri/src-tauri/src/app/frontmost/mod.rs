@@ -7,3 +7,5 @@ mod frontmost;
 pub use frontmost::*;
 #[cfg(target_os = "macos")]
 mod file_picker;
+
+pub(crate) mod youtube;
